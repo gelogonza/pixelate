@@ -7,6 +7,7 @@ import { OceanWavesScene } from "./scenes/OceanWavesScene";
 import { MorphingAbstractScene } from "./scenes/MorphingAbstractScene";
 import { CreationScene } from "./scenes/CreationScene";
 import { GalaxySupernovaScene } from "./scenes/GalaxySupernovaScene";
+import { ChristmasTreeLightsScene } from "./scenes/ChristmasTreeLightsScene";
 
 export interface SceneEntry {
   id: string;
@@ -39,6 +40,7 @@ register("jellyfish", "Jellyfish", "Organic", false, () => new JellyfishScene())
 register("black_hole", "Black hole", "Cosmic", false, () => new BlackHoleScene());
 register("ocean_waves", "Ocean waves", "Natural", false, () => new OceanWavesScene());
 register("morphing_geometry", "Morphing geometry", "Abstract", false, () => new MorphingAbstractScene());
+register("christmas_tree_lights", "Christmas tree lights", "Seasonal", true, () => new ChristmasTreeLightsScene());
 
 export const SCENE_ENTRIES: readonly SceneEntry[] = entries;
 
