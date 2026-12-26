@@ -122,6 +122,51 @@ function drawSourceWithFilter(rc: RenderContext, filter: string, alpha = 1) {
   ctx.restore();
 }
 
+function lumAt(img: ImageData, x: number, y: number): number {
+  const xi = Math.max(0, Math.min(img.width - 1, Math.round(x)));
+  const yi = Math.max(0, Math.min(img.height - 1, Math.round(y)));
+  const i = (yi * img.width + xi) * 4;
+  return lum(img.data[i], img.data[i + 1], img.data[i + 2]);
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h: number;
+  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+  return [h * 60, s, l];
+}
+
+function hslToRgbBoost(h: number, s: number, l: number): RGB {
+  h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = h / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r = 0, g = 0, b = 0;
+  if (hp < 1) [r, g, b] = [c, x, 0];
+  else if (hp < 2) [r, g, b] = [x, c, 0];
+  else if (hp < 3) [r, g, b] = [0, c, x];
+  else if (hp < 4) [r, g, b] = [0, x, c];
+  else if (hp < 5) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const m = l - c / 2;
+  return [clamp((r + m) * 255), clamp((g + m) * 255), clamp((b + m) * 255)];
+}
+
+/** Push a sampled color toward a more vivid, one-of-a-kind paint hue. */
+function boostVivid(rgb: RGB, hueShiftDeg: number, satMul: number, lightDelta: number): RGB {
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  const s2 = Math.max(0, Math.min(1, s * satMul + 0.08));
+  const l2 = Math.max(0.08, Math.min(0.92, l + lightDelta));
+  return hslToRgbBoost(h + hueShiftDeg, s2, l2);
+}
+
 function thermal(v: number): RGB {
   if (v < 0.25) return mix([20, 20, 90], [0, 170, 255], v / 0.25);
   if (v < 0.5) return mix([0, 170, 255], [80, 255, 80], (v - 0.25) / 0.25);
@@ -709,6 +754,63 @@ export function renderEffect(rc: RenderContext) {
   }
   if (modeName === "liquid") {
     renderLiquid(trc, modeAnimated);
+    return;
+  }
+  if (modeName === "brushstrokes") {
+    drawBlocky(trc, img, (x, y, r, g, b, v, seed, size) => {
+      // Strokes run along edges (tangent to the gradient), like a painter following contours.
+      const gx = lumAt(img, x + size, y) - lumAt(img, x - size, y);
+      const gy = lumAt(img, x, y + size) - lumAt(img, x, y - size);
+      const jitter = (hash(seed * 53 + e.seed) - 0.5) * 0.7;
+      const angle = Math.atan2(gy, gx) + Math.PI / 2 + jitter;
+
+      const base = colorFor(trc, r, g, b, v);
+      const hueShift = (hash(seed * 71 + e.seed * 3) - 0.5) * 50 * e.intensity;
+      const satMul = 1 + e.intensity * 1.1;
+      const lightJitter = (hash(seed * 113 + e.seed * 5) - 0.5) * 0.28;
+      const vivid = boostVivid(base, hueShift, satMul, lightJitter);
+
+      const len = size * (1.1 + hash(seed * 29) * 1.3);
+      const thick = size * (0.3 + hash(seed * 47) * 0.4);
+      const bow = (hash(seed * 61) - 0.5) * len * 0.4;
+      const wind = modeAnimated ? Math.sin(trc.time * 1.6 + seed * 17) * size * 0.15 : 0;
+
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const nx = -dy, ny = dx;
+      const x0 = x - dx * len * 0.5, y0 = y - dy * len * 0.5;
+      const x1 = x + dx * len * 0.5, y1 = y + dy * len * 0.5;
+      const cxm = x + nx * bow + nx * wind, cym = y + ny * bow + ny * wind;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = rgbToCss(mix(vivid, [0, 0, 0], 0.35));
+      ctx.lineWidth = thick * 1.15;
+      ctx.beginPath();
+      ctx.moveTo(x0 + nx * thick * 0.25, y0 + ny * thick * 0.25);
+      ctx.quadraticCurveTo(cxm, cym, x1 + nx * thick * 0.25, y1 + ny * thick * 0.25);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = rgbToCss(vivid);
+      ctx.lineWidth = thick;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cxm, cym, x1, y1);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = rgbToCss(mix(vivid, [255, 255, 255], 0.45));
+      ctx.lineWidth = Math.max(1, thick * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(x0 - nx * thick * 0.2, y0 - ny * thick * 0.2);
+      ctx.quadraticCurveTo(cxm - nx * thick * 0.2, cym - ny * thick * 0.2, x1 - nx * thick * 0.2, y1 - ny * thick * 0.2);
+      ctx.stroke();
+
+      ctx.restore();
+    });
     return;
   }
   if (modeName === "noise_displacement") {

@@ -50,6 +50,7 @@ export const MODE_OPTIONS: ModeOption[] = [
   { value: "pointillism", label: "Pointillism", group: "Pixel / Image", sources: ALL },
   { value: "watercolor", label: "Watercolor", group: "Pixel / Image", sources: ALL },
   { value: "oil_painting", label: "Oil painting", group: "Pixel / Image", sources: ALL },
+  { value: "brushstrokes", label: "Brushstrokes", group: "Generative", sources: ALL },
   { value: "stippling", label: "Stippling", group: "Pixel / Image", sources: ALL },
   { value: "cross_hatching", label: "Cross hatching", group: "Pixel / Image", sources: ALL },
   { value: "linocut", label: "Linocut / woodblock", group: "Pixel / Image", sources: ALL },
