@@ -226,6 +226,7 @@ export function Sidebar({
     "magnetic_field",
     "noise_displacement",
     "night_camera",
+    "brushstrokes",
   ]).has(state.mode);
   const showThreshold = new Set<RenderMode>([
     "dithering",
@@ -257,6 +258,7 @@ export function Sidebar({
     binary: "Glyph size",
     matrix_rain: "Glyph size",
     night_camera: "Scanline gap",
+    brushstrokes: "Brush size",
   };
   const effectIntensityLabel: Partial<Record<RenderMode, string>> = {
     flow_field: "Flow strength",
@@ -271,6 +273,7 @@ export function Sidebar({
     text_fill: "Fill strength",
     word_cloud: "Fill density",
     night_camera: "Signal boost",
+    brushstrokes: "Paint vibrance",
   };
 
   const addKeyframe = () => {

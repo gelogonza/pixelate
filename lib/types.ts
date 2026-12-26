@@ -38,6 +38,7 @@ export type RenderMode =
   | "magnetic_field"
   | "noise_displacement"
   | "night_camera"
+  | "brushstrokes"
   // Geometry-space modes. These read a 3D sample cloud and camera rather than a
   // raster, so they are only available when the source is a procedural scene.
   | "geometry_ascii"
